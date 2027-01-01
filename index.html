@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NØX TRADING</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d0b;color:#eee;font-family:Arial,sans-serif;padding:18px}
+header{padding:22px 5px;border-bottom:1px solid #26352d}
+h1{color:#39df87;letter-spacing:2px;margin:0;font-size:27px}
+.sub{color:#819087;font-size:12px;margin-top:9px}
+.status{color:#39df87;font-size:12px;margin-top:14px}
+h2{font-size:16px;margin:25px 0 13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.card{background:#121a16;border:1px solid #26352d;border-radius:13px;padding:16px}
+.card small{color:#94a49a}
+.num{font-size:25px;font-weight:bold;margin-top:12px;color:#39df87}
+.red{color:#ff7777}
+.white{color:#fff}
+.panel{background:#121a16;border:1px solid #26352d;border-radius:13px;padding:16px;margin-top:12px}
+input,select,button{width:100%;padding:13px;margin-top:9px;border-radius:9px;border:1px solid #30443a;background:#0b110e;color:white;font-size:14px}
+button{background:#167c4b;border:0;font-weight:bold;cursor:pointer}
+button.delete{width:auto;background:#482323;padding:7px 12px;margin:0}
+.tabs{display:flex;gap:8px}
+.tabs button{background:#202b24}
+.tabs button.active{background:#16814d}
+.item{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #26352d;gap:10px}
+.muted{color:#87958d;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>NØX TRADING</h1>
+<div class="sub">PERSONAL TRADING JOURNAL</div>
+<div class="status">● SYSTEM STATUS: ONLINE</div>
+</header>
+
+<h2>لوحة الإحصائيات</h2>
+<div class="grid">
+<div class="card"><small>إجمالي الصفقات</small><div class="num" id="total">0</div></div>
+<div class="card"><small>نسبة النجاح</small><div class="num" id="rate">0%</div></div>
+<div class="card"><small>الصفقات الرابحة</small><div class="num" id="wins">0</div></div>
+<div class="card"><small>الصفقات الخاسرة</small><div class="num red" id="losses">0</div></div>
+<div class="card"><small>إجمالي الأرباح</small><div class="num" id="profit">0</div></div>
+<div class="card"><small>إجمالي الخسائر</small><div class="num red" id="loss">0</div></div>
+</div>
+
+<h2>الإحصائيات الدورية</h2>
+<div class="panel">
+<div class="tabs">
+<button id="weekBtn" class="active" onclick="setPeriod('week')">أسبوعي</button>
+<button id="monthBtn" onclick="setPeriod('month')">شهري</button>
+<button id="allBtn" onclick="setPeriod('all')">الكل</button>
+</div>
+<div class="grid" style="margin-top:13px">
+<div class="card"><small>عدد الصفقات</small><div class="num" id="pTotal">0</div></div>
+<div class="card"><small>نسبة النجاح</small><div class="num" id="pRate">0%</div></div>
+<div class="card"><small>الأرباح</small><div class="num" id="pProfit">0</div></div>
+<div class="card"><small>الخسائر</small><div class="num red" id="pLoss">0</div></div>
+</div>
+</div>
+
+<h2>إضافة صفقة جديدة</h2>
+<div class="panel">
+<label>زوج العملات</label>
+<select id="tradePair"></select>
+<label>نتيجة الصفقة</label>
+<select id="result">
+<option value="win">رابحة</option>
+<option value="loss">خاسرة</option>
+</select>
+<label>قيمة الصفقة</label>
+<input id="amount" type="number" min="0" step="any" placeholder="أدخل قيمة الربح أو الخسارة">
+<label>تاريخ الصفقة</label>
+<input id="tradeDate" type="date">
+<button onclick="addTrade()">حفظ الصفقة</button>
+</div>
+
+<h2>إدارة أزواج العملات</h2>
+<div class="panel">
+<input id="newPair" placeholder="مثال: EUR/USD OTC">
+<button onclick="addPair()">إضافة وحفظ الزوج</button>
+<div id="pairsList"></div>
+</div>
+
+<h2>سجل الصفقات</h2>
+<div class="panel" id="history">
+<div class="muted">لا توجد صفقات مسجلة حتى الآن.</div>
+</div>
+
+<script>
+let pairs=JSON.parse(localStorage.getItem('nox_pairs')||'["EUR/USD OTC"]');
+let trades=JSON.parse(localStorage.getItem('nox_trades')||'[]');
+let period='week';
+
+function save(){
+localStorage.setItem('nox_pairs',JSON.stringify(pairs));
+localStorage.setItem('nox_trades',JSON.stringify(trades));
+}
+
+function renderPairs(){
+let select=document.getElementById('tradePair');
+select.innerHTML='';
+pairs.forEach(p=>{
+let o=document.createElement('option');
+o.value=p;o.textContent=p;select.appendChild(o);
+});
+let list=document.getElementById('pairsList');
+list.innerHTML='';
+pairs.forEach((p,i)=>{
+let div=document.createElement('div');
+div.className='item';
+let span=document.createElement('span');
+span.textContent=p;
+let btn=document.createElement('button');
+btn.className='delete';
+btn.textContent='حذف';
+btn.onclick=()=>{pairs.splice(i,1);save();renderPairs();};
+div.append(span,btn);list.appendChild(div);
+});
+}
+
+function addPair(){
+let value=document.getElementById('newPair').value.trim().toUpperCase();
+if(!value)return alert('أدخل اسم الزوج أولاً');
+if(pairs.includes(value))return alert('هذا الزوج موجود بالفعل');
+pairs.push(value);
+document.getElementById('newPair').value='';
+save();renderPairs();update();
+}
+
+function addTrade(){
+let pair=document.getElementById('tradePair').value;
+let result=document.getElementById('result').value;
+let amount=Number(document.getElementById('amount').value);
+let date=document.getElementById('tradeDate').value;
+if(!pair)return alert('أضف زوج عملات أولاً');
+if(!amount||amount<=0)return alert('أدخل قيمة صحيحة');
+if(!date)return alert('اختر تاريخ الصفقة');
+trades.unshift({pair,result,amount,date});
+save();
+document.getElementById('amount').value='';
+update();
+alert('تم حفظ الصفقة بنجاح');
+}
+
+function inPeriod(t){
+let d=new Date(t.date+'T12:00:00');
+let now=new Date();
+if(period==='all')return true;
+if(period==='month')
+return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
+let start=new Date(now);
+start.setHours(0,0,0,0);
+start.setDate(now.getDate()-((now.getDay()+6)%7));
+return d>=start&&d<=now;
+}
+
+function stats(arr){
+let wins=arr.filter(t=>t.result==='win');
+let losses=arr.filter(t=>t.result==='loss');
+let profit=wins.reduce((s,t)=>s+t.amount,0);
+let loss=losses.reduce((s,t)=>s+t.amount,0);
+return {total:arr.length,wins:wins.length,losses:losses.length,
+rate:arr.length?Math.round(wins.length/arr.length*100):0,
+profit,loss};
+}
+
+function update(){
+let s=stats(trades);
+document.getElementById('total').textContent=s.total;
+document.getElementById('rate').textContent=s.rate+'%';
+document.getElementById('wins').textContent=s.wins;
+document.getElementById('losses').textContent=s.losses;
+document.getElementById('profit').textContent=s.profit;
+document.getElementById('loss').textContent=s.loss;
+
+let p=stats(trades.filter(inPeriod));
+document.getElementById('pTotal').textContent=p.total;
+document.getElementById('pRate').textContent=p.rate+'%';
+document.getElementById('pProfit').textContent=p.profit;
+document.getElementById('pLoss').textContent=p.loss;
+
+let history=document.getElementById('history');
+history.innerHTML='';
+if(!trades.length){
+history.textContent='لا توجد صفقات مسجلة حتى الآن.';
+}else{
+trades.forEach((t,i)=>{
+let div=document.createElement('div');
+div.className='item';
+let info=document.createElement('div');
+let name=document.createElement('strong');
+name.textContent=t.pair;
+let detail=document.createElement('div');
+detail.className='muted';
+detail.textContent=t.date+' | '+(t.result==='win'?'رابحة':'خاسرة');
+info.append(name,detail);
+let value=document.createElement('strong');
+value.style.color=t.result==='win'?'#39df87':'#ff7777';
+value.textContent=(t.result==='win'?'+':'-')+t.amount;
+let btn=document.createElement('button');
+btn.className='delete';
+btn.textContent='×';
+btn.onclick=()=>{if(confirm('حذف هذه الصفقة؟')){trades.splice(i,1);save();update();}};
+div.append(info,value,btn);
+history.appendChild(div);
+});
+}
+}
+
+function setPeriod(v){
+period=v;
+['week','month','all'].forEach(x=>{
+document.getElementById(x+'Btn').classList.toggle('active',x===v);
+});
+update();
+}
+
+document.getElementById('tradeDate').value=new Date().toLocaleDateString('en-CA');
+renderPairs();
+update();
+</script>
+</body>
+</html>
